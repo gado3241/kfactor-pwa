@@ -152,14 +152,16 @@ function runCalculationEngine() {
 
   const actualVmLiter = state.actualVmUnit === 'LITER' ? state.actualVmVal : state.actualVmVal * 28.32;
 
-  // 4. K-factor (K-f)
-  const kfTerm = 850.0 * Math.pow(state.options.cp, 2) * state.options.deltaHAt *
-    ((tmInFRoundedInt + tc) / (tsInFRoundedInt + tc)) *
-    (kPs / kPb) * (md / kMs) *
+  // 4. K-factor (K-f) - ES 01301.1f (2026.12.7 개정) 식 4
+  //    Kf = 7.45E-5 x Cp^2 x ΔH@ x Dn^4 x (1-Xw/100)^2 x (Md x Tm x Pg) / (Mw x Tg x Pa')
+  //    ΔH@ mmH2O, Dn mm, Tm/Tg K, Pg = Pa + Ps(mmHg), Pa' = Pa
+  const mw = md * (1.0 - state.xw / 100.0) + 18.0 * state.xw / 100.0;
+  const deltaHAtmmH2O = state.options.deltaHAt < 10 ? state.options.deltaHAt * 25.4 : state.options.deltaHAt; // inH2O(1.2~2.6) / mmH2O(30~66) 자동 구분
+  const kfTerm = 7.45e-5 * Math.pow(state.options.cp, 2) * deltaHAtmmH2O * Math.pow(state.dn, 4) *
     Math.pow(1.0 - state.xw / 100.0, 2) *
-    Math.pow(state.dn / 25.4, 4);
+    (md * (273.0 + tmInC) * (paInmmHg + psInmmHg)) / (mw * (273.0 + tsInC) * paInmmHg);
 
-  const kf = excelRound(kfTerm, 2);
+  const kf = excelRound(kfTerm, 3);
 
   // 5. ΔH calculation
   const deltaHInmmH2O = excelRound(hInmmH2O * kf, 1);
