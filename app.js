@@ -12,6 +12,8 @@ function excelRound(value, decimals) {
 
 // K-f 표시용: 소수 둘째 자리 (계산은 셋째 자리 값 사용)
 const fmtKf = (v) => excelRound(v, 2).toFixed(2);
+// ΔH 표시용: 소수 첫째 자리
+const fmt1 = (v) => excelRound(v, 1).toFixed(1);
 
 // App State
 const state = {
@@ -169,11 +171,12 @@ function runCalculationEngine() {
   // 5. ΔH calculation
   const deltaHInmmH2O = excelRound(hInmmH2O * kf, 1);
   const deltaHInInH2O = excelRound(hInInH2O * kf, 3);
-  const deltaHInmmHg = excelRound(hInmmH2O * kf / 13.6, 2); // 기록지: ΔH(mmHg) 소수 2자리
+  const deltaHInmmHg = excelRound(hInmmH2O * kf / 13.6, 1); // 시트 D15: ΔH(mmHg) 소수 1자리
 
   // Vic & An
   const vic = excelRound(actualVmLiter * state.xw / (100.0 - state.xw) * (18.0 / 22.4), 2);
-  const an = excelRound(Math.PI * Math.pow(state.dn, 2) / 4.0 / 100.0, 3);
+  const anExact = Math.PI * Math.pow(state.dn, 2) / 4.0 / 100.0; // 계산: 일지와 동일하게 반올림 없음
+  const an = excelRound(anExact, 3); // 표시: 소수 셋째 자리
 
   // Reference Outputs
   const rho0 = excelRound((0.18 * state.xw + (md / 100.0) * (100.0 - state.xw)) / 22.4, 9);
@@ -190,7 +193,7 @@ function runCalculationEngine() {
 
   // 6. Isokinetic % (I)
   const iNumerator = (273.0 + tsInC) * 16670.0 * ((0.00346 * vic) + (actualVmLiter / 1000.0) * (paInmmHg + deltaHInmmHg) / (273.0 + tmInC));
-  const iDenominator = state.time * vs * (paInmmHg + psInmmHg) * an;
+  const iDenominator = state.time * vs * (paInmmHg + psInmmHg) * anExact;
   const isokineticPercent = iDenominator !== 0 ? excelRound(iNumerator / iDenominator, 1) : 0.0;
   const isIsokineticValid = isokineticPercent >= 90.0 && isokineticPercent <= 110.0;
 
@@ -202,7 +205,7 @@ function runCalculationEngine() {
     o2Avg: excelRound(o2Avg, 2),
     co2Avg: excelRound(co2Avg, 2),
     md: excelRound(md, 3), vmFt3, vmLiter, actualVmLiter, kf,
-    deltaH: deltaHInmmH2O, deltaHInInH2O, deltaHInmmHg: excelRound(deltaHInmmHg, 2),
+    deltaH: deltaHInmmH2O, deltaHInInH2O, deltaHInmmHg,
     isokineticPercent, isIsokineticValid,
     rho0, rho, vs, ductAreaA, qa, qs, q, isO2CorrectionApplied, vic, an, vm0
   };
@@ -386,6 +389,7 @@ function updateUI() {
   document.getElementById('tsConvertedText').textContent = state.tsUnit === 'C' ? `${excelRound(res.tsInF, 1)} °F` : `${excelRound(res.tsInC, 1)} °C`;
   document.getElementById('paConvertedText').textContent = state.paUnit === 'HPA' ? `${excelRound(res.paInmmHg, 2)} mmHg` : `${excelRound(res.paInhPa, 1)} hPa`;
   document.getElementById('psConvertedText').textContent = state.psUnit === 'INH2O' ? `${excelRound(res.psInmmH2O, 1)} mmH₂O` : `${excelRound(res.psInInH2O, 3)} inH₂O`;
+  document.getElementById('psMmHgText').textContent = `${res.psInmmHg} mmHg`;
   document.getElementById('hConvertedText').textContent = state.hUnit === 'INH2O' ? `${excelRound(res.hInmmH2O, 1)} mmH₂O` : `${excelRound(res.hInInH2O, 3)} inH₂O`;
   document.getElementById('tmConvertedText').textContent = state.tmUnit === 'C' ? `${excelRound(res.tmInF, 1)} °F` : `${excelRound(res.tmInC, 1)} °C`;
 
@@ -428,8 +432,8 @@ function updateUI() {
   document.getElementById('resVmFt3').textContent = res.vmFt3;
   document.getElementById('resVmLiterSub').textContent = `L환산 → ${res.vmLiter} L`;
   document.getElementById('resKf').textContent = fmtKf(res.kf);
-  document.getElementById('resDeltaH').textContent = res.deltaH;
-  document.getElementById('resDeltaHSub').textContent = `환산 → ${res.deltaHInInH2O} inH₂O (${res.deltaHInmmHg} mmHg)`;
+  document.getElementById('resDeltaH').textContent = fmt1(res.deltaH);
+  document.getElementById('resDeltaHSub').textContent = `환산 → ${res.deltaHInInH2O} inH₂O (${fmt1(res.deltaHInmmHg)} mmHg)`;
 
   // Isokinetic Alert
   const isokineticCard = document.getElementById('isokineticAlertCard');
@@ -455,7 +459,7 @@ function updateUI() {
   document.getElementById('refQLabel').textContent = res.isO2CorrectionApplied ? '보정 유량 (Q - 산소보정)' : '보정 유량 (Q - 산소보정 미적용)';
   document.getElementById('refQ').textContent = `${res.q} m³/min`;
   document.getElementById('refVic').textContent = res.vic;
-  document.getElementById('refAn').textContent = `${res.an} cm²`;
+  document.getElementById('refAn').textContent = `${res.an.toFixed(3)} cm²`;
 
   // --- Tab 2 Moisture & Gas UI Update (100% Integrated with Page 1) ---
   const moistureRes = calculateMoistureAndGas();
@@ -736,7 +740,7 @@ function setupSaveRecordModal() {
     document.getElementById('saveSummaryBox').innerHTML = `
       • K-Factor (K-f): <b>${fmtKf(res.kf)}</b><br>
       • 채취량 (Vm): <b>${res.vmFt3} ft³ (${res.vmLiter} L)</b><br>
-      • 오리피스 압력차 (ΔH): <b>${res.deltaH} mmH₂O</b><br>
+      • 오리피스 압력차 (ΔH): <b>${fmt1(res.deltaH)} mmH₂O</b><br>
       • 등속흡인율 (I): <b>${res.isokineticPercent}%</b> (${res.isIsokineticValid ? '정상' : '범위초과'})<br>
       • 배출가스 유속 (Vs): <b>${res.vs} m/s</b> | 표준유량 (Qs): <b>${res.qs} m³/min</b>
     `;
@@ -842,7 +846,7 @@ function renderRecordsList() {
         <span class="record-item-date">${r.createdAt}</span>
       </div>
       <div class="record-item-summary">
-        • K-f: <b>${fmtKf(r.results.kf)}</b> | Vm: <b>${r.results.vmFt3} ft³</b> (${r.results.vmLiter} L) | ΔH: <b>${r.results.deltaH} mmH₂O</b><br>
+        • K-f: <b>${fmtKf(r.results.kf)}</b> | Vm: <b>${r.results.vmFt3} ft³</b> (${r.results.vmLiter} L) | ΔH: <b>${fmt1(r.results.deltaH)} mmH₂O</b><br>
         • 등속흡인율 (I): <b>${r.results.isokineticPercent}%</b> | Vs: <b>${r.results.vs} m/s</b> | Qs: <b>${r.results.qs} m³/min</b>
       </div>
       <div class="record-item-buttons">
@@ -902,7 +906,7 @@ function exportRecordsToCSV() {
       fmtKf(r.results.kf),
       r.results.vmFt3,
       r.results.vmLiter,
-      r.results.deltaH,
+      fmt1(r.results.deltaH),
       r.results.isokineticPercent,
       r.results.vs,
       r.results.qs

@@ -1060,3 +1060,7 @@ footer {
   border-top: 1px solid var(--border);
 }
 
+
+/* 정압 환산 칩 2개 세로 배치 (단위환산 + mmHg) */
+.conversion-stack { display: flex; flex-direction: column; gap: 2px; }
+.conversion-stack .conversion-text { height: 19px; padding: 0 0.55rem; font-size: 0.72rem; display: flex; align-items: center; justify-content: center; }
