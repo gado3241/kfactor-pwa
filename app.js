@@ -1,6 +1,6 @@
 /**
  * K-Factor Calculator & Air Quality Dust Measurement PWA Engine
- * Environmental ES 01301.1e Standard Compliant
+ * Environmental ES 01301.1f Standard Compliant
  */
 
 // Math Helper matching Excel ROUND (HALF_UP)
@@ -9,6 +9,9 @@ function excelRound(value, decimals) {
   const factor = Math.pow(10, decimals);
   return Math.round((value + Number.EPSILON) * factor) / factor;
 }
+
+// K-f 표시용: 소수 둘째 자리 (계산은 셋째 자리 값 사용)
+const fmtKf = (v) => excelRound(v, 2).toFixed(2);
 
 // App State
 const state = {
@@ -205,7 +208,7 @@ function runCalculationEngine() {
   };
 }
 
-// Measurement Points Calculation per ES 01301.1e Section 5.4
+// Measurement Points Calculation per ES 01301.1f Section 5.4
 function calculateMeasurementPointsInfo() {
   if (state.ductType === 'CIRCULAR') {
     const d = state.ds > 0 ? state.ds : 0.0;
@@ -424,7 +427,7 @@ function updateUI() {
   // Core Result Cards
   document.getElementById('resVmFt3').textContent = res.vmFt3;
   document.getElementById('resVmLiterSub').textContent = `L환산 → ${res.vmLiter} L`;
-  document.getElementById('resKf').textContent = res.kf;
+  document.getElementById('resKf').textContent = fmtKf(res.kf);
   document.getElementById('resDeltaH').textContent = res.deltaH;
   document.getElementById('resDeltaHSub').textContent = `환산 → ${res.deltaHInInH2O} inH₂O (${res.deltaHInmmHg} mmHg)`;
 
@@ -731,7 +734,7 @@ function setupSaveRecordModal() {
 
     const res = state.results;
     document.getElementById('saveSummaryBox').innerHTML = `
-      • K-Factor (K-f): <b>${res.kf}</b><br>
+      • K-Factor (K-f): <b>${fmtKf(res.kf)}</b><br>
       • 채취량 (Vm): <b>${res.vmFt3} ft³ (${res.vmLiter} L)</b><br>
       • 오리피스 압력차 (ΔH): <b>${res.deltaH} mmH₂O</b><br>
       • 등속흡인율 (I): <b>${res.isokineticPercent}%</b> (${res.isIsokineticValid ? '정상' : '범위초과'})<br>
@@ -839,7 +842,7 @@ function renderRecordsList() {
         <span class="record-item-date">${r.createdAt}</span>
       </div>
       <div class="record-item-summary">
-        • K-f: <b>${r.results.kf}</b> | Vm: <b>${r.results.vmFt3} ft³</b> (${r.results.vmLiter} L) | ΔH: <b>${r.results.deltaH} mmH₂O</b><br>
+        • K-f: <b>${fmtKf(r.results.kf)}</b> | Vm: <b>${r.results.vmFt3} ft³</b> (${r.results.vmLiter} L) | ΔH: <b>${r.results.deltaH} mmH₂O</b><br>
         • 등속흡인율 (I): <b>${r.results.isokineticPercent}%</b> | Vs: <b>${r.results.vs} m/s</b> | Qs: <b>${r.results.qs} m³/min</b>
       </div>
       <div class="record-item-buttons">
@@ -896,7 +899,7 @@ function exportRecordsToCSV() {
       r.id,
       `"${r.createdAt}"`,
       `"${r.facilityName}"`,
-      r.results.kf,
+      fmtKf(r.results.kf),
       r.results.vmFt3,
       r.results.vmLiter,
       r.results.deltaH,
